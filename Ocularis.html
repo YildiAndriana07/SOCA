@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Ocularis AI • Deteksi Penyakit Mata + AI Advisor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0a2b3e;
+            --primary-light: #1a4a6f;
+            --accent: #00d4ff;
+            --accent-dark: #0099cc;
+            --success: #4caf50;
+            --warning: #ff9800;
+            --danger: #f44336;
+            --text: #e0e6ed;
+            --text-muted: #8ba0b5;
+            --bg-glass: rgba(10, 43, 62, 0.7);
+            --border-glass: rgba(0, 212, 255, 0.15);
+            --card-bg: rgba(26, 74, 111, 0.3);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0a2b3e 0%, #0d1f2d 100%);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(0, 212, 255, 0.05) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: 20px;
+            padding: 15px 25px;
+            margin-bottom: 25px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent), var(--primary-light));
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .logo h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--accent));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .logo p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .badges {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            padding: 6px 14px;
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge-ai {
+            background: rgba(156, 39, 176, 0.15);
+            border-color: rgba(156, 39, 176, 0.3);
+            color: #ce93d8;
+        }
+
+        .badge-success {
+            background: rgba(76, 175, 80, 0.15);
+            border-color: rgba(76, 175, 80, 0.3);
+            color: #81c784;
+        }
+
+        /* Alert */
+        .alert {
+            background: rgba(255, 152, 0, 0.1);
+            border: 1px solid rgba(255, 152, 0, 0.2);
+            border-radius: 14px;
+            padding: 12px 18px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.85rem;
+        }
+
+        .alert i {
+            color: var(--warning);
+            font-size: 1.1rem;
+        }
+
+        .alert-info {
+            background: rgba(0, 212, 255, 0.08);
+            border-color: rgba(0, 212, 255, 0.2);
+        }
+
+        .alert-info i {
+            color: var(--accent);
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Card */
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-glass);
+            border-radius: 24px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 18px 22px;
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid var(--border-glass);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+        }
+
+        .card-header i {
+            color: var(--accent);
+            font-size: 1.2rem;
+        }
+
+        .card-body {
+            padding: 22px;
+        }
+
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed rgba(0, 212, 255, 0.3);
+            border-radius: 18px;
+            background: rgba(0, 212, 255, 0.03);
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--accent);
+            background: rgba(0, 212, 255, 0.08);
+        }
+
+        .upload-zone i {
+            font-size: 2.5rem;
+            color: var(--accent);
+            margin-bottom: 12px;
+        }
+
+        /* Camera Box */
+        .camera-box {
+            background: #000;
+            border-radius: 18px;
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 4/3;
+        }
+
+        #videoFeed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+
+        #overlayCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .camera-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            color: var(--text-muted);
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .face-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0, 212, 255, 0.15);
+            padding: 5px 12px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            margin-top: 10px;
+        }
+
+        .dot-pulse {
+            width: 8px;
+            height: 8px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 1.2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+
+        /* Crop Thumbnails */
+        .crop-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .crop-thumb {
+            flex: 1;
+            min-width: 80px;
+            max-width: 120px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border-glass);
+        }
+
+        .crop-thumb canvas {
+            width: 100%;
+            aspect-ratio: 1/1;
+            display: block;
+        }
+
+        .crop-label {
+            font-size: 0.65rem;
+            text-align: center;
+            padding: 4px;
+            background: rgba(0, 0, 0, 0.5);
+            color: var(--accent);
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: #0a2b3e;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--border-glass);
+            color: var(--text);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-block {
+            width: 100%;
+            justify-content: center;
+            margin-top: 15px;
+            padding: 12px;
+        }
+
+        /* Preview Image */
+        .preview-img {
+            width: 100%;
+            border-radius: 16px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .file-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(76, 175, 80, 0.1);
+            border: 1px solid rgba(76, 175, 80, 0.2);
+            border-radius: 40px;
+            padding: 8px 16px;
+            margin-top: 12px;
+            font-size: 0.8rem;
+        }
+
+        /* Results */
+        .result-card {
+            background: var(--bg-glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-glass);
+            border-radius: 24px;
+            padding: 22px;
+            margin-top: 25px;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .result-header i {
+            color: var(--accent);
+            font-size: 1.2rem;
+        }
+
+        .top-result {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(0, 212, 255, 0.02));
+            border-radius: 18px;
+            padding: 18px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .top-result-icon {
+            font-size: 2.5rem;
+        }
+
+        .top-result-info h3 {
+            font-size: 1.3rem;
+            margin-bottom: 4px;
+        }
+
+        .top-result-info p {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .confidence-badge {
+            background: rgba(0, 212, 255, 0.2);
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .prediction-list {
+            margin-top: 15px;
+        }
+
+        .pred-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .pred-name {
+            width: 180px;
+            font-size: 0.85rem;
+        }
+
+        .pred-bar {
+            flex: 1;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .pred-bar-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+
+        .pred-bar-fill.normal {
+            background: linear-gradient(90deg, #4caf50, #69f0ae);
+        }
+
+        .pred-bar-fill.disease {
+            background: linear-gradient(90deg, var(--accent), var(--primary-light));
+        }
+
+        .pred-bar-fill.rejected {
+            background: linear-gradient(90deg, #f44336, #ff9800);
+        }
+
+        .pred-pct {
+            width: 45px;
+            text-align: right;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        /* Advice Box */
+        .advice-box {
+            margin-top: 20px;
+            padding: 18px;
+            background: rgba(156, 39, 176, 0.08);
+            border: 1px solid rgba(156, 39, 176, 0.2);
+            border-radius: 18px;
+        }
+
+        .advice-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            color: #ce93d8;
+            font-weight: 600;
+        }
+
+        .advice-content {
+            font-size: 0.85rem;
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+
+        .advice-content strong {
+            color: var(--accent);
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Debug Panel */
+        .debug-panel {
+            margin-top: 25px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-glass);
+            border-radius: 16px;
+            padding: 15px;
+        }
+
+        .debug-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .debug-content {
+            font-family: monospace;
+            font-size: 0.7rem;
+            color: #8ba0b5;
+            max-height: 100px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        /* Tips Box */
+        .tips-box {
+            margin-top: 15px;
+            background: rgba(0, 212, 255, 0.05);
+            border: 1px solid rgba(0, 212, 255, 0.15);
+            border-radius: 14px;
+            padding: 12px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .tips-box i {
+            color: var(--accent);
+            margin-right: 6px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">
+                <i class="fas fa-eye"></i>
+            </div>
+            <div>
+                <h1>Ocularis AI</h1>
+                <p>Eye Disease Detection System</p>
+            </div>
+        </div>
+        <div class="badges">
+            <div class="badge"><i class="fas fa-microchip"></i> MobileNetV2</div>
+            <div class="badge badge-ai"><i class="fas fa-brain"></i> AI Advisor</div>
+            <div class="badge badge-success" id="serverBadge"><i class="fas fa-circle"></i> Checking...</div>
+        </div>
+    </div>
+
+    <!-- Alert -->
+    <div class="alert alert-info" id="ollamaAlert">
+        <i class="fas fa-robot"></i>
+        <div><strong>AI Advisor:</strong> <span id="ollamaStatus">Mengecek koneksi Ollama...</span></div>
+    </div>
+
+    <!-- Tips -->
+    <div class="tips-box">
+        <i class="fas fa-lightbulb"></i> <strong>Tips:</strong> Pastikan pencahayaan cukup, wajah menghadap lurus, dan mata terlihat jelas. Sistem dapat mendeteksi 7 kondisi mata + menolak gambar yang tidak relevan.
+    </div>
+
+    <!-- Main Grid -->
+    <div class="main-grid">
+        <!-- Upload Section -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-cloud-upload-alt"></i>
+                Upload Foto Mata
+            </div>
+            <div class="card-body">
+                <div class="upload-zone" id="dropZone">
+                    <i class="fas fa-images"></i>
+                    <p>Klik atau drag & drop foto</p>
+                    <small>JPG, PNG · Max 10MB</small>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" style="display: none">
+                <div id="fileInfo" class="file-info hidden">
+                    <span><i class="fas fa-check-circle" style="color: #4caf50"></i> <span id="fileName"></span></span>
+                    <button id="clearFileBtn" style="background: none; border: none; color: var(--text-muted); cursor: pointer;"><i class="fas fa-times"></i></button>
+                </div>
+                <img id="uploadPreview" class="preview-img" alt="Preview">
+                <div id="uploadCrops" class="crop-row"></div>
+                <button class="btn btn-primary btn-block" id="analyzeUploadBtn" disabled>
+                    <i class="fas fa-microscope"></i> Analisis Gambar
+                </button>
+            </div>
+        </div>
+
+        <!-- Camera Section -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-camera"></i>
+                Kamera Langsung
+            </div>
+            <div class="card-body">
+                <div class="camera-box">
+                    <video id="videoFeed" autoplay playsinline muted></video>
+                    <canvas id="overlayCanvas"></canvas>
+                    <div class="camera-placeholder" id="camPlaceholder">
+                        <i class="fas fa-camera" style="font-size: 2rem; opacity: 0.5"></i>
+                        <small>Kamera belum aktif</small>
+                    </div>
+                </div>
+                <div id="faceIndicator" class="face-indicator hidden">
+                    <span class="dot-pulse"></span>
+                    Wajah terdeteksi
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-secondary" id="startCamBtn"><i class="fas fa-play"></i> Mulai Kamera</button>
+                    <button class="btn btn-secondary" id="captureBtn" disabled><i class="fas fa-camera"></i> Jepret</button>
+                    <button class="btn btn-secondary" id="stopCamBtn" disabled><i class="fas fa-stop"></i> Stop</button>
+                </div>
+                <canvas id="snapCanvas" style="display: none"></canvas>
+                <img id="snapPreview" class="preview-img" alt="Capture Preview">
+                <div id="cameraCrops" class="crop-row"></div>
+                <button class="btn btn-primary btn-block" id="analyzeCamBtn" disabled>
+                    <i class="fas fa-microscope"></i> Analisis Foto
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="result-card">
+        <div class="result-header">
+            <i class="fas fa-chart-line"></i>
+            Hasil Deteksi
+            <span id="loadingSpinner" class="hidden"><span class="spinner"></span> Memproses...</span>
+        </div>
+        <div id="resultsContent">
+            <p style="text-align: center; color: var(--text-muted); padding: 20px;">
+                <i class="fas fa-info-circle"></i> Belum ada analisis. Upload foto atau ambil gambar dari kamera.
+            </p>
+        </div>
+        <div id="adviceBox" class="advice-box hidden">
+            <div class="advice-header">
+                <i class="fas fa-robot"></i>
+                <span>Saran AI Advisor</span>
+                <span id="adviceBadge" style="font-size: 0.7rem; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 20px;">Ollama</span>
+            </div>
+            <div id="adviceContent" class="advice-content"></div>
+        </div>
+        <div id="warningMsg" style="color: var(--warning); font-size: 0.75rem; margin-top: 12px;"></div>
+    </div>
+
+    <!-- Debug Panel -->
+    <div class="debug-panel">
+        <div class="debug-header">
+            <span><i class="fas fa-terminal"></i> Debug Log</span>
+            <button onclick="clearDebugLog()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.7rem;">Bersihkan</button>
+        </div>
+        <div class="debug-content" id="debugLog">Belum ada log...</div>
+    </div>
+
+    <div style="text-align: center; color: var(--text-muted); font-size: 0.7rem; margin-top: 20px; padding-bottom: 20px;">
+        <i class="fas fa-flask"></i> Ocularis AI · MobileNetV2 + MediaPipe Face Mesh · 8 Kelas (7 Penyakit + Tidak Terdeteksi)
+    </div>
+</div>
+
+<script>
+"use strict";
+
+// ==================== KONFIGURASI ====================
+const API_BASE = "http://127.0.0.1:5000";
+const PREDICT_URL = `${API_BASE}/predict`;
+const HEALTH_URL = `${API_BASE}/health`;
+
+// MediaPipe landmarks untuk mata
+const LEFT_EYE_IDX = [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7];
+const RIGHT_EYE_IDX = [362, 398, 384, 385, 386, 387, 388, 466, 263, 249, 390, 373, 374, 380, 381, 382];
+const EYE_PADDING = 0.5;
+
+// ==================== STATE ====================
+let faceMesh = null;
+let lastLandmarks = null;
+let cameraStream = null;
+let cameraRunning = false;
+
+// ==================== DOM ELEMENTS ====================
+const video = document.getElementById('videoFeed');
+const overlayCanvas = document.getElementById('overlayCanvas');
+const camPlaceholder = document.getElementById('camPlaceholder');
+const faceIndicator = document.getElementById('faceIndicator');
+const startCamBtn = document.getElementById('startCamBtn');
+const captureBtn = document.getElementById('captureBtn');
+const stopCamBtn = document.getElementById('stopCamBtn');
+const snapCanvas = document.getElementById('snapCanvas');
+const snapPreview = document.getElementById('snapPreview');
+const cameraCrops = document.getElementById('cameraCrops');
+const analyzeCamBtn = document.getElementById('analyzeCamBtn');
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileInfo = document.getElementById('fileInfo');
+const fileNameSpan = document.getElementById('fileName');
+const clearFileBtn = document.getElementById('clearFileBtn');
+const uploadPreview = document.getElementById('uploadPreview');
+const uploadCrops = document.getElementById('uploadCrops');
+const analyzeUploadBtn = document.getElementById('analyzeUploadBtn');
+
+const resultsContent = document.getElementById('resultsContent');
+const loadingSpinner = document.getElementById('loadingSpinner');
+const adviceBox = document.getElementById('adviceBox');
+const adviceContent = document.getElementById('adviceContent');
+const adviceBadge = document.getElementById('adviceBadge');
+const warningMsg = document.getElementById('warningMsg');
+const debugLog = document.getElementById('debugLog');
+const serverBadge = document.getElementById('serverBadge');
+const ollamaStatus = document.getElementById('ollamaStatus');
+
+let currentCrops = null;
+
+// ==================== UTILITIES ====================
+function log(msg) {
+    const time = new Date().toLocaleTimeString();
+    const logText = `[${time}] ${msg}\n`;
+    debugLog.innerHTML = logText + debugLog.innerHTML.slice(0, 2000);
+    console.log('[Ocularis]', msg);
+}
+
+function clearDebugLog() {
+    debugLog.innerHTML = 'Log dibersihkan...\n';
+}
+
+function showLoading(show) {
+    loadingSpinner.classList.toggle('hidden', !show);
+}
+
+function setServerStatus(healthy, device = null, ollama = false) {
+    if (healthy) {
+        serverBadge.innerHTML = `<i class="fas fa-circle" style="color: #4caf50"></i> Server Online ${device ? `· ${device}` : ''}`;
+    } else {
+        serverBadge.innerHTML = `<i class="fas fa-circle" style="color: #f44336"></i> Server Offline`;
+    }
+    
+    if (ollama) {
+        ollamaStatus.innerHTML = '✅ AI aktif (Ollama)';
+        document.getElementById('ollamaAlert').classList.add('alert-info');
+    } else {
+        ollamaStatus.innerHTML = '⚠️ AI tidak aktif (fallback ke template)';
+    }
+}
+
+function showError(message) {
+    resultsContent.innerHTML = `
+        <div style="background: rgba(244, 67, 54, 0.1); border: 1px solid rgba(244, 67, 54, 0.3); border-radius: 16px; padding: 20px; text-align: center;">
+            <i class="fas fa-exclamation-triangle" style="color: #f44336; font-size: 2rem; margin-bottom: 10px; display: block;"></i>
+            <p style="color: #f44336; font-weight: 600;">Error</p>
+            <p style="font-size: 0.85rem;">${message}</p>
+        </div>
+    `;
+    adviceBox.classList.add('hidden');
+}
+
+// ==================== CHECK SERVER ====================
+async function checkServer() {
+    try {
+        const response = await fetch(HEALTH_URL);
+        if (response.ok) {
+            const data = await response.json();
+            setServerStatus(true, data.device, data.ollama_running);
+            log(`Server connected. Classes: ${data.classes?.join(', ') || 'unknown'}`);
+            return true;
+        } else {
+            setServerStatus(false);
+            return false;
+        }
+    } catch (e) {
+        log(`Server check failed: ${e.message}`);
+        setServerStatus(false);
+        return false;
+    }
+}
+checkServer();
+setInterval(checkServer, 10000);
+
+// ==================== MEDIAPIPE ====================
+function initFaceMesh() {
+    if (faceMesh) return;
+    
+    faceMesh = new FaceMesh({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+    });
+    
+    faceMesh.setOptions({
+        maxNumFaces: 1,
+        refineLandmarks: true,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+    });
+    
+    faceMesh.onResults(onFaceMeshResults);
+    log('FaceMesh initialized');
+}
+
+function onFaceMeshResults(results) {
+    const ctx = overlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    
+    if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+        lastLandmarks = null;
+        faceIndicator.classList.add('hidden');
+        return;
+    }
+    
+    lastLandmarks = results.multiFaceLandmarks[0];
+    faceIndicator.classList.remove('hidden');
+    drawEyeBoxes(lastLandmarks, overlayCanvas.width, overlayCanvas.height, ctx);
+}
+
+function getEyeBox(landmarks, side, width, height) {
+    const indices = side === 'left' ? LEFT_EYE_IDX : RIGHT_EYE_IDX;
+    const xs = indices.map(i => landmarks[i].x * width);
+    const ys = indices.map(i => landmarks[i].y * height);
+    
+    let x0 = Math.min(...xs);
+    let x1 = Math.max(...xs);
+    let y0 = Math.min(...ys);
+    let y1 = Math.max(...ys);
+    
+    const eyeWidth = x1 - x0;
+    const eyeHeight = y1 - y0;
+    const padX = eyeWidth * EYE_PADDING;
+    const padY = eyeHeight * EYE_PADDING;
+    
+    return {
+        x: Math.max(0, x0 - padX),
+        y: Math.max(0, y0 - padY),
+        w: Math.min(width - x0 + padX, eyeWidth + padX * 2),
+        h: Math.min(height - y0 + padY, eyeHeight + padY * 2),
+        label: side === 'left' ? 'Mata Kiri' : 'Mata Kanan'
+    };
+}
+
+function drawEyeBoxes(landmarks, width, height, ctx) {
+    ['left', 'right'].forEach(side => {
+        const box = getEyeBox(landmarks, side, width, height);
+        ctx.strokeStyle = '#00d4ff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(box.x, box.y, box.w, box.h);
+        ctx.fillStyle = '#00d4ff';
+        ctx.font = 'bold 12px Inter';
+        ctx.fillText(box.label, box.x + 5, box.y - 5);
+    });
+}
+
+function cropEyeFromCanvas(sourceCanvas, box) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(box.w);
+    canvas.height = Math.round(box.h);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(sourceCanvas, box.x, box.y, box.w, box.h, 0, 0, canvas.width, canvas.height);
+    return canvas;
+}
+
+function getCropsFromLandmarks(landmarks, sourceCanvas, width, height, flipHorizontal = false) {
+    const crops = [];
+    const processedLandmarks = flipHorizontal ? landmarks.map(p => ({ ...p, x: 1 - p.x })) : landmarks;
+    
+    const leftBox = getEyeBox(processedLandmarks, 'left', width, height);
+    const rightBox = getEyeBox(processedLandmarks, 'right', width, height);
+    
+    const leftCanvas = cropEyeFromCanvas(sourceCanvas, leftBox);
+    const rightCanvas = cropEyeFromCanvas(sourceCanvas, rightBox);
+    
+    crops.push({ canvas: leftCanvas, label: 'Mata Kiri', side: 'left' });
+    crops.push({ canvas: rightCanvas, label: 'Mata Kanan', side: 'right' });
+    
+    return crops;
+}
+
+async function detectFacesFromImage(imageElement) {
+    return new Promise((resolve) => {
+        if (!faceMesh) initFaceMesh();
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = imageElement.naturalWidth || imageElement.width;
+        canvas.height = imageElement.naturalHeight || imageElement.height;
+        canvas.getContext('2d').drawImage(imageElement, 0, 0);
+        
+        const originalCallback = faceMesh.onResults.bind(faceMesh);
+        
+        faceMesh.onResults = (results) => {
+            faceMesh.onResults = originalCallback;
+            if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+                resolve(null);
+                return;
+            }
+            const crops = getCropsFromLandmarks(results.multiFaceLandmarks[0], canvas, canvas.width, canvas.height, false);
+            resolve(crops);
+        };
+        
+        faceMesh.send({ image: canvas }).catch(() => {
+            faceMesh.onResults = originalCallback;
+            resolve(null);
+        });
+    });
+}
+
+function displayCropThumbs(container, crops) {
+    container.innerHTML = '';
+    crops.forEach(crop => {
+        const div = document.createElement('div');
+        div.className = 'crop-thumb';
+        div.appendChild(crop.canvas);
+        const label = document.createElement('div');
+        label.className = 'crop-label';
+        label.textContent = crop.label;
+        div.appendChild(label);
+        container.appendChild(div);
+    });
+}
+
+// ==================== API CALLS ====================
+async function predictImage(base64Image) {
+    log(`POST ${PREDICT_URL}`);
+    const response = await fetch(PREDICT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64Image })
+    });
+    
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || `HTTP ${response.status}`);
+    }
+    
+    return await response.json();
+}
+
+// ==================== RENDER RESULTS ====================
+const CLASS_EMOJIS = {
+    'bulging eyes': '👀',
+    'cataract': '🥽',
+    'crossed eyes': '🔄',
+    'dark circles': '🌑',
+    'eyelid': '👁️',
+    'konjungtivitis': '🔴',
+    'normal': '✅',
+    'tidak terdeteksi': '❌'
+};
+
+function getClassEmoji(className) {
+    const k = className.toLowerCase();
+    for (const [key, emoji] of Object.entries(CLASS_EMOJIS)) {
+        if (k.includes(key)) return emoji;
+    }
+    return '👁️';
+}
+
+function renderResults(predictions, advice = null, fromOllama = false) {
+    if (!predictions || predictions.length === 0) {
+        resultsContent.innerHTML = '<p style="text-align: center; color: var(--text-muted);">Tidak ada hasil prediksi.</p>';
+        adviceBox.classList.add('hidden');
+        return;
+    }
+    
+    predictions.sort((a, b) => b.confidence - a.confidence);
+    const topPred = predictions[0];
+    const topConf = Math.round(topPred.confidence * 100);
+    const isRejected = topPred.class.toLowerCase() === 'tidak terdeteksi';
+    const isDisease = !isRejected && topPred.class.toLowerCase() !== 'normal';
+    const isKonjungtivitis = topPred.class.toLowerCase().includes('konjungtivitis');
+    
+    let html = '';
+    
+    if (isRejected) {
+        html = `
+            <div class="top-result" style="background: rgba(244, 67, 54, 0.1); border-color: rgba(244, 67, 54, 0.3);">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <span class="top-result-icon">❌</span>
+                    <div class="top-result-info">
+                        <h3 style="color: #f44336;">Gambar Tidak Dikenali</h3>
+                        <p>Sistem tidak dapat mendeteksi area mata pada gambar ini</p>
+                    </div>
+                </div>
+                <div class="confidence-badge" style="background: rgba(244,67,54,0.2); color: #f44336;">${topConf}%</div>
+            </div>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 10px;">
+                <i class="fas fa-info-circle"></i> Pastikan foto menunjukkan area mata dengan jelas, pencahayaan cukup, dan tidak blur.
+            </p>
+        `;
+    } else if (isKonjungtivitis) {
+        html = `
+            <div class="top-result" style="background: rgba(244, 67, 54, 0.1); border-color: rgba(244, 67, 54, 0.3);">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <span class="top-result-icon">🔴</span>
+                    <div class="top-result-info">
+                        <h3 style="color: #f44336;">${topPred.class}</h3>
+                        <p>Mata merah terdeteksi - perhatikan gejala dan saran di bawah</p>
+                    </div>
+                </div>
+                <div class="confidence-badge" style="background: rgba(244,67,54,0.2);">${topConf}%</div>
+            </div>
+        `;
+    } else if (isDisease) {
+        html = `
+            <div class="top-result">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <span class="top-result-icon">${getClassEmoji(topPred.class)}</span>
+                    <div class="top-result-info">
+                        <h3>${topPred.class}</h3>
+                        <p>Teridentifikasi kondisi mata</p>
+                    </div>
+                </div>
+                <div class="confidence-badge">${topConf}%</div>
+            </div>
+        `;
+    } else {
+        html = `
+            <div class="top-result" style="background: rgba(76, 175, 80, 0.1); border-color: rgba(76, 175, 80, 0.3);">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <span class="top-result-icon">✅</span>
+                    <div class="top-result-info">
+                        <h3 style="color: #4caf50;">${topPred.class}</h3>
+                        <p>Mata dalam kondisi sehat</p>
+                    </div>
+                </div>
+                <div class="confidence-badge" style="background: rgba(76,175,80,0.2); color: #4caf50;">${topConf}%</div>
+            </div>
+        `;
+    }
+    
+    // Prediction bars
+    html += `<div class="prediction-list">`;
+    predictions.slice(0, 5).forEach(pred => {
+        const pct = Math.round(pred.confidence * 100);
+        let barClass = 'disease';
+        if (pred.class.toLowerCase() === 'normal') barClass = 'normal';
+        else if (pred.class.toLowerCase() === 'tidak terdeteksi') barClass = 'rejected';
+        
+        html += `
+            <div class="pred-item">
+                <span class="pred-name">${getClassEmoji(pred.class)} ${pred.class}</span>
+                <div class="pred-bar">
+                    <div class="pred-bar-fill ${barClass}" style="width: ${pct}%"></div>
+                </div>
+                <span class="pred-pct">${pct}%</span>
+            </div>
+        `;
+    });
+    html += `</div>`;
+    html += `<p style="margin-top: 15px; font-size: 0.7rem; color: var(--text-muted); text-align: center;">
+        <i class="fas fa-info-circle"></i> Hasil ini berdasarkan analisis gambar mata. Konsultasikan ke dokter mata untuk diagnosis pasti.
+    </p>`;
+    
+    resultsContent.innerHTML = html;
+    
+    if (advice && advice.trim()) {
+        let formattedAdvice = advice.replace(/\n/g, '<br>');
+        formattedAdvice = formattedAdvice.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        adviceContent.innerHTML = formattedAdvice;
+        adviceBadge.innerHTML = fromOllama ? '<i class="fas fa-brain"></i> AI (Ollama)' : '<i class="fas fa-file-alt"></i> Template';
+        adviceBox.classList.remove('hidden');
+    } else {
+        adviceBox.classList.add('hidden');
+    }
+}
+
+// ==================== ANALYZE FUNCTIONS ====================
+async function analyzeWithCrops(crops) {
+    showLoading(true);
+    warningMsg.innerHTML = '';
+    
+    try {
+        const imagesBase64 = crops.map(crop => {
+            return crop.canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+        });
+        
+        const results = await Promise.all(imagesBase64.map(async (b64) => {
+            return await predictImage(b64);
+        }));
+        
+        const merged = {};
+        results.forEach(result => {
+            if (result.predictions) {
+                result.predictions.forEach(p => {
+                    if (!merged[p.class] || p.confidence > merged[p.class]) {
+                        merged[p.class] = p.confidence;
+                    }
+                });
+            }
+        });
+        
+        const finalPredictions = Object.entries(merged)
+            .map(([cls, conf]) => ({ class: cls, confidence: conf }))
+            .sort((a, b) => b.confidence - a.confidence);
+        
+        const advice = results[0]?.advice || '';
+        renderResults(finalPredictions, advice, results[0]?.from_ollama);
+        
+    } catch (error) {
+        log(`Analysis error: ${error.message}`);
+        showError(error.message);
+    } finally {
+        showLoading(false);
+    }
+}
+
+async function analyzeSingleImage(base64Image) {
+    showLoading(true);
+    warningMsg.innerHTML = '';
+    
+    try {
+        const result = await predictImage(base64Image);
+        
+        if (result.predictions) {
+            renderResults(result.predictions, result.advice, result.from_ollama);
+        } else {
+            throw new Error(result.error || 'Unknown error');
+        }
+    } catch (error) {
+        log(`Analysis error: ${error.message}`);
+        showError(error.message);
+    } finally {
+        showLoading(false);
+    }
+}
+
+// ==================== UPLOAD HANDLERS ====================
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.style.borderColor = 'var(--accent)';
+});
+dropZone.addEventListener('dragleave', () => {
+    dropZone.style.borderColor = '';
+});
+dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.style.borderColor = '';
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+    if (!file.type.startsWith('image/')) {
+        alert('File harus berupa gambar');
+        return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+        alert('Ukuran file maksimal 10MB');
+        return;
+    }
+    
+    fileNameSpan.textContent = file.name.length > 30 ? file.name.slice(0, 27) + '...' : file.name;
+    fileInfo.classList.remove('hidden');
+    analyzeUploadBtn.disabled = false;
+    
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        uploadPreview.src = e.target.result;
+        uploadPreview.style.display = 'block';
+        uploadCrops.innerHTML = '';
+        
+        const img = new Image();
+        img.onload = async () => {
+            const crops = await detectFacesFromImage(img);
+            if (crops && crops.length > 0) {
+                displayCropThumbs(uploadCrops, crops);
+                currentCrops = crops;
+                log(`Detected ${crops.length} eye crops from uploaded image`);
+            } else {
+                log('No face/eyes detected in uploaded image');
+                currentCrops = null;
+            }
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+clearFileBtn.addEventListener('click', () => {
+    fileInput.value = '';
+    fileInfo.classList.add('hidden');
+    analyzeUploadBtn.disabled = true;
+    uploadPreview.style.display = 'none';
+    uploadCrops.innerHTML = '';
+    currentCrops = null;
+});
+
+analyzeUploadBtn.addEventListener('click', async () => {
+    if (!uploadPreview.src) return;
+    
+    analyzeUploadBtn.disabled = true;
+    analyzeUploadBtn.innerHTML = '<span class="spinner"></span> Memproses...';
+    
+    try {
+        if (currentCrops && currentCrops.length > 0) {
+            await analyzeWithCrops(currentCrops);
+        } else {
+            const img = new Image();
+            img.src = uploadPreview.src;
+            await new Promise(resolve => { img.onload = resolve; });
+            
+            const canvas = document.createElement('canvas');
+            const maxSize = 640;
+            let w = img.width, h = img.height;
+            if (w > maxSize || h > maxSize) {
+                const ratio = Math.min(maxSize / w, maxSize / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+            }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            
+            const base64 = canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+            await analyzeSingleImage(base64);
+        }
+    } catch (error) {
+        log(`Upload analysis error: ${error.message}`);
+        showError(error.message);
+    } finally {
+        analyzeUploadBtn.disabled = false;
+        analyzeUploadBtn.innerHTML = '<i class="fas fa-microscope"></i> Analisis Gambar';
+    }
+});
+
+// ==================== CAMERA HANDLERS ====================
+startCamBtn.addEventListener('click', async () => {
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        
+        video.srcObject = cameraStream;
+        video.style.display = 'block';
+        camPlaceholder.style.display = 'none';
+        cameraRunning = true;
+        
+        video.onloadedmetadata = () => {
+            overlayCanvas.width = video.videoWidth;
+            overlayCanvas.height = video.videoHeight;
+        };
+        
+        if (!faceMesh) initFaceMesh();
+        
+        const camera = new Camera(video, {
+            onFrame: async () => {
+                if (faceMesh && cameraRunning) await faceMesh.send({ image: video });
+            },
+            width: 640,
+            height: 480
+        });
+        camera.start();
+        video._camera = camera;
+        
+        captureBtn.disabled = false;
+        stopCamBtn.disabled = false;
+        startCamBtn.disabled = true;
+        
+        log('Camera started');
+    } catch (err) {
+        alert('Tidak dapat mengakses kamera: ' + err.message);
+        log(`Camera error: ${err.message}`);
+    }
+});
+
+stopCamBtn.addEventListener('click', () => {
+    if (video._camera) video._camera.stop();
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+    
+    cameraRunning = false;
+    video.style.display = 'none';
+    camPlaceholder.style.display = 'flex';
+    faceIndicator.classList.add('hidden');
+    lastLandmarks = null;
+    
+    const ctx = overlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    
+    captureBtn.disabled = true;
+    stopCamBtn.disabled = true;
+    startCamBtn.disabled = false;
+    analyzeCamBtn.disabled = true;
+    
+    snapPreview.style.display = 'none';
+    cameraCrops.innerHTML = '';
+    currentCrops = null;
+    
+    log('Camera stopped');
+});
+
+captureBtn.addEventListener('click', () => {
+    if (!video.videoWidth) return;
+    
+    snapCanvas.width = video.videoWidth;
+    snapCanvas.height = video.videoHeight;
+    const ctx = snapCanvas.getContext('2d');
+    
+    ctx.translate(snapCanvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    
+    const previewUrl = snapCanvas.toDataURL('image/jpeg');
+    snapPreview.src = previewUrl;
+    snapPreview.style.display = 'block';
+    cameraCrops.innerHTML = '';
+    
+    if (lastLandmarks) {
+        const crops = getCropsFromLandmarks(lastLandmarks, snapCanvas, snapCanvas.width, snapCanvas.height, true);
+        if (crops && crops.length > 0) {
+            displayCropThumbs(cameraCrops, crops);
+            currentCrops = crops;
+            log(`Captured ${crops.length} eye crops`);
+        } else {
+            currentCrops = null;
+        }
+    } else {
+        log('No face landmarks, cannot crop eyes');
+        currentCrops = null;
+    }
+    
+    analyzeCamBtn.disabled = false;
+});
+
+analyzeCamBtn.addEventListener('click', async () => {
+    analyzeCamBtn.disabled = true;
+    analyzeCamBtn.innerHTML = '<span class="spinner"></span> Menganalisis...';
+    
+    try {
+        if (currentCrops && currentCrops.length > 0) {
+            await analyzeWithCrops(currentCrops);
+        } else if (snapPreview.src && snapPreview.style.display !== 'none') {
+            const base64 = snapCanvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+            await analyzeSingleImage(base64);
+        } else {
+            showError('Tidak ada gambar untuk dianalisis. Jepret foto terlebih dahulu.');
+        }
+    } catch (error) {
+        log(`Camera analysis error: ${error.message}`);
+        showError(error.message);
+    } finally {
+        analyzeCamBtn.disabled = false;
+        analyzeCamBtn.innerHTML = '<i class="fas fa-microscope"></i> Analisis Foto';
+    }
+});
+
+// ==================== INITIALIZATION ====================
+initFaceMesh();
+log('Ocularis AI Frontend initialized');
+log(`API Base: ${API_BASE}`);
+
+</script>
+</body>
+</html>
